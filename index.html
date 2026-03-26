@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Analyse Trafic Sites - Localisés</title>
+
+    <!-- XLSX -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f3f5f9;
+            color: #1f2937;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 1500px;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 18px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            padding: 28px;
+        }
+
+        h1 {
+            text-align: center;
+            margin: 0 0 24px;
+            font-size: 2.2rem;
+            color: #0f172a;
+        }
+
+        .controls {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .left-controls,
+        .right-controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        input[type="file"] {
+            padding: 8px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+        }
+
+        input[type="text"],
+        input[type="number"] {
+            padding: 12px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            min-width: 220px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        input:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        button {
+            border: none;
+            border-radius: 10px;
+            padding: 12px 16px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: 0.2s ease;
+        }
+
+        .btn-primary {
+            background: #16a34a;
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            opacity: 0.95;
+        }
+
+        .btn-secondary {
+            background: #2563eb;
+            color: #fff;
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-1px);
+            opacity: 0.95;
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            margin: 18px 0 22px;
+        }
+
+        .card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.03);
+        }
+
+        .card h3 {
+            margin: 0 0 10px;
+            font-size: 14px;
+            color: #475569;
+            font-weight: 600;
+        }
+
+        .card p {
+            margin: 0;
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .critical {
+            color: #dc2626 !important;
+        }
+
+        .ok {
+            color: #16a34a !important;
+        }
+
+        .chart-wrapper {
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 22px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            border: 1px solid #e5e7eb;
+            border-radius: 16px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 1300px;
+            font-size: 13px;
+        }
+
+        thead th {
+            background: #0ea5e9;
+            color: #fff;
+            padding: 12px 8px;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        tbody td {
+            border-top: 1px solid #e5e7eb;
+            padding: 10px 8px;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        tbody tr:nth-child(even) {
+            background: #f8fafc;
+        }
+
+        tbody tr:hover {
+            background: #eef6ff;
+        }
+
+        .low {
+            background: #fee2e2 !important;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .status-critical {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .status-ok {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .empty-state {
+            padding: 24px;
+            text-align: center;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        .footer-note {
+            margin-top: 18px;
+            color: #64748b;
+            font-size: 13px;
+            text-align: center;
+        }
+
+        .debug-box {
+            margin-top: 16px;
+            padding: 14px;
+            border-radius: 12px;
+            background: #0f172a;
+            color: #e2e8f0;
+            font-size: 12px;
+            overflow-x: auto;
+            display: none;
+        }
+
+        .toggle-row {
+            margin-top: 12px;
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        label {
+            font-size: 14px;
+            color: #334155;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.6rem;
+            }
+
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .left-controls,
+            .right-controls {
+                width: 100%;
+            }
+
+            input[type="text"],
+            input[type="number"] {
+                width: 100%;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>Dashboard abonnes localises moov africa cote d'ivoire</h1>
+
+        <div class="controls">
+            <div class="left-controls">
+                <input type="file" id="fileInput" accept=".xlsx,.xls" />
+                <input type="text" id="search" placeholder="Filtrer par Site Name..." />
+                <input type="text" id="filterCommune" placeholder="Filtrer par Commune..." />
+                <input type="text" id="filterTechno" placeholder="Filtrer par Technologie..." />
+            </div>
+
+            <div class="right-controls">
+                <input type="number" id="threshold" value="60" min="0" max="100" placeholder="Seuil %" />
+                <button class="btn-secondary" id="showCriticalBtn">Afficher uniquement < seuil</button>
+                        <button class="btn-primary" id="exportBtn">Exporter résultats</button>
+            </div>
+        </div>
+
+        <div class="toggle-row">
+            <label>
+                <input type="checkbox" id="toggleDebug" />
+                Afficher le debug
+            </label>
+            <label>
+                <input type="checkbox" id="highlightOnly" checked />
+                Mettre en évidence les sites critiques
+            </label>
+        </div>
+
+        <div class="summary" id="summaryCards">
+            <div class="card">
+                <h3>Total sites analysés</h3>
+                <p id="totalSites">0</p>
+            </div>
+            <div class="card">
+                <h3>Sites critiques</h3>
+                <p id="criticalSites" class="critical">0</p>
+            </div>
+            <div class="card">
+                <h3>Pourcentage moyen</h3>
+                <p id="avgPercent">0%</p>
+            </div>
+            <div class="card">
+                <h3>Pire site</h3>
+                <p id="worstSite">-</p>
+            </div>
+        </div>
+
+        <div class="chart-wrapper">
+            <canvas id="chart" height="100"></canvas>
+        </div>
+
+        <div class="table-wrapper">
+            <table id="resultTable">
+                <thead>
+                    <tr>
+                        <th>Localité</th>
+                        <th>Commune</th>
+                        <th>Site Name</th>
+                        <th>Technologie</th>
+                        <th>Jour J</th>
+                        <th>J1</th>
+                        <th>J2</th>
+                        <th>J3</th>
+                        <th>J4</th>
+                        <th>J5</th>
+                        <th>J6</th>
+                        <th>Jour 7</th>
+                        <th>%</th>
+                        <th>Statut</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="debug-box" id="debugBox"></div>
+
+        <p class="footer-note">
+            Feuille utilisée : <strong>Par BTS</strong> — Colonnes :
+            A=Localité, B=Commune, C=Site Name, D=Technologie, H=Jour J, I→N=J1→J6, O=Jour 7
+        </p>
+    </div>
+
+    <script>
+        let globalResults = [];
+        let filteredResults = [];
+        let chart = null;
+        let showCriticalOnly = false;
+
+        const fileInput = document.getElementById("fileInput");
+        const searchInput = document.getElementById("search");
+        const communeInput = document.getElementById("filterCommune");
+        const technoInput = document.getElementById("filterTechno");
+        const thresholdInput = document.getElementById("threshold");
+        const exportBtn = document.getElementById("exportBtn");
+        const showCriticalBtn = document.getElementById("showCriticalBtn");
+        const toggleDebug = document.getElementById("toggleDebug");
+        const highlightOnly = document.getElementById("highlightOnly");
+        const debugBox = document.getElementById("debugBox");
+
+        fileInput.addEventListener("change", handleFile);
+        searchInput.addEventListener("input", applyFilters);
+        communeInput.addEventListener("input", applyFilters);
+        technoInput.addEventListener("input", applyFilters);
+        thresholdInput.addEventListener("input", applyFilters);
+        exportBtn.addEventListener("click", exportExcel);
+        showCriticalBtn.addEventListener("click", toggleCriticalView);
+        toggleDebug.addEventListener("change", () => {
+            debugBox.style.display = toggleDebug.checked ? "block" : "none";
+        });
+        highlightOnly.addEventListener("change", applyFilters);
+
+        function debugLog(message, data = null) {
+            console.log(message, data ?? "");
+            if (toggleDebug.checked) {
+                debugBox.innerHTML += `<div><strong>${message}</strong> ${data ? `<pre>${escapeHtml(JSON.stringify(data, null, 2))}</pre>` : ""
+                    }</div><hr style="border-color:#334155;">`;
+            }
+        }
+
+        function clearDebug() {
+            debugBox.innerHTML = "";
+        }
+
+        function escapeHtml(str) {
+            return str
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;");
+        }
+
+        function cleanNumber(val) {
+            if (val === undefined || val === null || val === "") return NaN;
+
+            const cleaned = val
+                .toString()
+                .replace(/\u00A0/g, "")   // espace insécable
+                .replace(/\s/g, "")       // espaces normaux
+                .replace(/,/g, ".")       // virgule -> point
+                .trim();
+
+            return parseFloat(cleaned);
+        }
+
+        function safeValue(val) {
+            return val === undefined || val === null ? "" : val;
+        }
+
+        function handleFile(e) {
+            clearDebug();
+
+            const file = e.target.files[0];
+            if (!file) return;
+
+            debugLog("Fichier sélectionné", { name: file.name });
+
+            const reader = new FileReader();
+
+            reader.onload = function (event) {
+                try {
+                    const data = new Uint8Array(event.target.result);
+                    const workbook = XLSX.read(data, { type: "array" });
+
+                    debugLog("Noms des feuilles trouvées", workbook.SheetNames);
+
+                    const sheetName = workbook.SheetNames.find(
+                        name => name.trim().toLowerCase() === "par bts"
+                    );
+
+                    if (!sheetName) {
+                        alert("Feuille 'Par BTS' introuvable dans le fichier.");
+                        debugLog("ERREUR", { reason: "Feuille Par BTS introuvable" });
+                        return;
+                    }
+
+                    const sheet = workbook.Sheets[sheetName];
+
+                    // header:1 => tableau de tableaux
+                    const rows = XLSX.utils.sheet_to_json(sheet, {
+                        header: 1,
+                        defval: ""
+                    });
+
+                    debugLog("Aperçu des 8 premières lignes", rows.slice(0, 8));
+
+                    processData(rows);
+                } catch (error) {
+                    console.error(error);
+                    alert("Erreur lors de la lecture du fichier Excel.");
+                    debugLog("ERREUR LECTURE FICHIER", { error: error.message });
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        function processData(rows) {
+            globalResults = [];
+
+            if (!rows || rows.length === 0) {
+                displayResults([]);
+                updateSummary([]);
+                drawChart([]);
+                debugLog("Aucune ligne trouvée dans la feuille.");
+                return;
+            }
+
+            // D'après ta capture :
+            // Ligne 0 = titre "ABONNÉS LOCALISÉS"
+            // Ligne 1 = vide / structure
+            // Ligne 2 = en-têtes
+            // Ligne 3 = TOTAL LOCALISE
+            // Ligne 4+ = données réelles
+            rows.forEach((row, index) => {
+                if (index < 4) return; // important pour ton fichier
+
+                if (!row || row.length < 15) return;
+
+                const localite = safeValue(row[0]).toString().trim();
+                const commune = safeValue(row[1]).toString().trim();
+                const siteName = safeValue(row[2]).toString().trim();
+                const techno = safeValue(row[3]).toString().trim();
+
+                const jourJ = cleanNumber(row[7]);   // H
+                const j1 = cleanNumber(row[8]);      // I
+                const j2 = cleanNumber(row[9]);      // J
+                const j3 = cleanNumber(row[10]);     // K
+                const j4 = cleanNumber(row[11]);     // L
+                const j5 = cleanNumber(row[12]);     // M
+                const j6 = cleanNumber(row[13]);     // N
+                const jour7 = cleanNumber(row[14]);  // O
+
+                // Ignore les lignes inutiles
+                if (!siteName || siteName.toLowerCase().includes("total")) return;
+                if (isNaN(jourJ) || isNaN(jour7) || jour7 === 0) return;
+
+                const percentage = (jourJ / jour7) * 100;
+
+                globalResults.push({
+                    localite,
+                    commune,
+                    siteName,
+                    techno,
+                    jourJ,
+                    j1,
+                    j2,
+                    j3,
+                    j4,
+                    j5,
+                    j6,
+                    jour7,
+                    percentage
+                });
+            });
+
+            debugLog("Nombre de lignes valides détectées", { total: globalResults.length });
+            debugLog("Aperçu des données traitées", globalResults.slice(0, 10));
+
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const siteTerm = searchInput.value.toLowerCase().trim();
+            const communeTerm = communeInput.value.toLowerCase().trim();
+            const technoTerm = technoInput.value.toLowerCase().trim();
+            const threshold = parseFloat(thresholdInput.value) || 60;
+
+            filteredResults = globalResults.filter(item => {
+                const matchesSite = !siteTerm || item.siteName.toLowerCase().includes(siteTerm);
+                const matchesCommune = !communeTerm || item.commune.toLowerCase().includes(communeTerm);
+                const matchesTechno = !technoTerm || item.techno.toLowerCase().includes(technoTerm);
+                const matchesCritical = !showCriticalOnly || item.percentage < threshold;
+
+                return matchesSite && matchesCommune && matchesTechno && matchesCritical;
+            });
+
+            displayResults(filteredResults);
+            updateSummary(filteredResults);
+            drawChart(filteredResults);
+        }
+
+        function displayResults(data) {
+            const tbody = document.querySelector("#resultTable tbody");
+            tbody.innerHTML = "";
+
+            const threshold = parseFloat(thresholdInput.value) || 60;
+            const shouldHighlight = highlightOnly.checked;
+
+            if (!data.length) {
+                tbody.innerHTML = `
+          <tr>
+            <td colspan="14" class="empty-state">
+              Aucune donnée à afficher
+            </td>
+          </tr>
+        `;
+                return;
+            }
+
+            data.forEach(item => {
+                const tr = document.createElement("tr");
+
+                if (shouldHighlight && item.percentage < threshold) {
+                    tr.classList.add("low");
+                }
+
+                const status = item.percentage < threshold
+                    ? `<span class="status-badge status-critical">CRITIQUE</span>`
+                    : `<span class="status-badge status-ok">OK</span>`;
+
+                tr.innerHTML = `
+          <td>${item.localite}</td>
+          <td>${item.commune}</td>
+          <td>${item.siteName}</td>
+          <td>${item.techno}</td>
+          <td>${formatNumber(item.jourJ)}</td>
+          <td>${formatNumber(item.j1)}</td>
+          <td>${formatNumber(item.j2)}</td>
+          <td>${formatNumber(item.j3)}</td>
+          <td>${formatNumber(item.j4)}</td>
+          <td>${formatNumber(item.j5)}</td>
+          <td>${formatNumber(item.j6)}</td>
+          <td>${formatNumber(item.jour7)}</td>
+          <td>${item.percentage.toFixed(2)}%</td>
+          <td>${status}</td>
+        `;
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        function formatNumber(value) {
+            if (value === undefined || value === null || isNaN(value)) return "";
+            return value.toLocaleString("fr-FR");
+        }
+
+        function updateSummary(data) {
+            const total = data.length;
+            const threshold = parseFloat(thresholdInput.value) || 60;
+            const critical = data.filter(d => d.percentage < threshold).length;
+            const avg = total
+                ? data.reduce((sum, d) => sum + d.percentage, 0) / total
+                : 0;
+
+            let worst = "-";
+            if (total > 0) {
+                const worstSite = [...data].sort((a, b) => a.percentage - b.percentage)[0];
+                worst = `${worstSite.siteName} (${worstSite.percentage.toFixed(2)}%)`;
+            }
+
+            document.getElementById("totalSites").textContent = total;
+            document.getElementById("criticalSites").textContent = critical;
+            document.getElementById("avgPercent").textContent = `${avg.toFixed(2)}%`;
+            document.getElementById("worstSite").textContent = worst;
+        }
+
+        function drawChart(data) {
+            const threshold = parseFloat(thresholdInput.value) || 60;
+            const criticalSites = data.filter(d => d.percentage < threshold);
+
+            const labels = criticalSites.map(d => d.siteName);
+            const values = criticalSites.map(d => Number(d.percentage.toFixed(2)));
+
+            const ctx = document.getElementById("chart").getContext("2d");
+
+            if (chart) chart.destroy();
+
+            chart = new Chart(ctx, {
+                type: "bar",
+                data: {
+                    labels,
+                    datasets: [{
+                        label: "Pourcentage (%) des sites critiques",
+                        data: values
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: true
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    return `${context.raw}%`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            suggestedMax: 100
+                        }
+                    }
+                }
+            });
+        }
+
+        function toggleCriticalView() {
+            showCriticalOnly = !showCriticalOnly;
+            showCriticalBtn.textContent = showCriticalOnly
+                ? "Afficher tous les sites"
+                : "Afficher uniquement < seuil";
+            applyFilters();
+        }
+
+        function exportExcel() {
+            if (!filteredResults.length) {
+                alert("Aucune donnée à exporter.");
+                return;
+            }
+
+            const threshold = parseFloat(thresholdInput.value) || 60;
+
+            const exportData = filteredResults.map(d => ({
+                Localite: d.localite,
+                Commune: d.commune,
+                SiteName: d.siteName,
+                Technologie: d.techno,
+                JourJ: d.jourJ,
+                J1: d.j1,
+                J2: d.j2,
+                J3: d.j3,
+                J4: d.j4,
+                J5: d.j5,
+                J6: d.j6,
+                Jour7: d.jour7,
+                Pourcentage: `${d.percentage.toFixed(2)}%`,
+                Statut: d.percentage < threshold ? "CRITIQUE" : "OK"
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(exportData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Résultats");
+
+            XLSX.writeFile(wb, "analyse_trafic_sites.xlsx");
+        }
+    </script>
+
+</body>
+
+</html>
